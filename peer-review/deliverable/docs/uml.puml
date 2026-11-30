@@ -1,0 +1,167 @@
+@startuml
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+
+package "edu.peerreview.model" {
+  enum Role { TEACHER; STUDENT }
+  enum TaskStatus { PENDING; COMPLETED }
+  class User <<record>>
+  class Course <<record>>
+  class Assignment <<record>>
+  class RubricItem <<record>>
+  class Submission <<record>>
+  class ReviewTask <<record>>
+  class ReviewRecord <<record>>
+}
+Role ..> User
+TaskStatus ..> ReviewTask
+Assignment "1" *-- "*" RubricItem : rubricItems
+ReviewRecord ..> ReviewTask : completes
+
+package "edu.peerreview.rule (策略模式)" {
+  interface ScoringStrategy {
+    +name() : String
+    +compute(items, scores) : double
+  }
+  abstract class AbstractScoringStrategy {
+    #aggregate(items, scores) : double
+  }
+  class WeightedNormalizedStrategy
+  class RawWeightedStrategy
+  class ScoringStrategies { +{static} of(name) : ScoringStrategy }
+  ScoringStrategy <|.. AbstractScoringStrategy
+  AbstractScoringStrategy <|-- WeightedNormalizedStrategy
+  AbstractScoringStrategy <|-- RawWeightedStrategy
+  ScoringStrategies ..> ScoringStrategy : creates
+}
+ScoringStrategy ..> RubricItem
+
+package "edu.peerreview.dao" {
+  class ConnectionManager <<singleton>> {
+    +{static} getInstance()
+    +open() : Connection
+    +inTransaction(call)
+  }
+  abstract class BaseDao {
+    #query(call); #tx(call)
+  }
+  class UserDao
+  class CourseDao
+  class AssignmentDao
+  class SubmissionDao
+  class ReviewTaskDao
+  class ReviewRecordDao
+  class LogDao
+  class DbInitializer
+  BaseDao <|-- UserDao
+  BaseDao <|-- CourseDao
+  BaseDao <|-- AssignmentDao
+  BaseDao <|-- SubmissionDao
+  BaseDao <|-- ReviewTaskDao
+  BaseDao <|-- ReviewRecordDao
+  BaseDao <|-- LogDao
+  BaseDao ..> ConnectionManager
+  UserDao ..> User
+  CourseDao ..> Course
+  AssignmentDao ..> Assignment
+  SubmissionDao ..> Submission
+  ReviewTaskDao ..> ReviewTask
+  ReviewRecordDao ..> ReviewRecord
+}
+
+package "edu.peerreview.service" {
+  class Services <<singleton>> { +{static} get() }
+  class AuthService
+  class CourseService
+  class AssignmentService
+  class SubmissionService
+  class AllocationService { +{static} plan(...) }
+  class ReviewService
+  class StatsService { +{static} statOf(...) }
+  class SearchService
+  class TaskFilters <<table-driven>> { +{static} apply(tasks, specs) }
+  Services *-- AuthService
+  Services *-- CourseService
+  Services *-- AssignmentService
+  Services *-- SubmissionService
+  Services *-- AllocationService
+  Services *-- ReviewService
+  Services *-- StatsService
+  Services *-- SearchService
+  AuthService --> UserDao
+  CourseService --> CourseDao
+  CourseService --> UserDao
+  AssignmentService --> AssignmentDao
+  SubmissionService --> SubmissionDao
+  AllocationService --> ReviewTaskDao
+  AllocationService --> SubmissionDao
+  AllocationService --> UserDao
+  ReviewService --> ReviewTaskDao
+  ReviewService --> ReviewRecordDao
+  ReviewService --> ScoringStrategy
+  ReviewService --> TaskFilters
+  StatsService --> ReviewRecordDao
+  SearchService --> SubmissionDao
+  SearchService --> ReviewRecordDao
+}
+Services ..> AppConfig
+Services ..> ScoringStrategies
+
+package "edu.peerreview.ai" {
+  interface AiClient { +complete(system, user) : String }
+  class OpenAiCompatibleClient
+  class MockAiClient
+  class AiService { +referenceOpinion(a, s) : String }
+  AiClient <|.. OpenAiCompatibleClient
+  AiClient <|.. MockAiClient
+  AiService o--> AiClient
+  AiService ..> Assignment
+  AiService ..> Submission
+}
+
+package "edu.peerreview.util (自制复用组件)" {
+  class FileUtil <<utility>>
+  class CsvUtil <<utility>>
+  class RegexUtil <<utility>>
+  class ValidationUtil <<utility>>
+  class AppLogger <<singleton>>
+}
+
+package "edu.peerreview.gui (Swing)" {
+  class App
+  class LoginDialog
+  class MainFrame
+  abstract class AbstractPanel
+  class UserPanel
+  class CoursePanel
+  class AssignmentPanel
+  class SubmissionPanel
+  class AllocationPanel
+  class StatsPanel
+  class LogPanel
+  class MySubmissionPanel
+  class ReviewTaskPanel
+  class ReviewDialog
+  class AssignmentDialog
+  class FormDialog
+  class GuiUtil <<utility>>
+  App ..> LoginDialog
+  App ..> MainFrame
+  MainFrame o--> AbstractPanel
+  AbstractPanel <|-- UserPanel
+  AbstractPanel <|-- CoursePanel
+  AbstractPanel <|-- AssignmentPanel
+  AbstractPanel <|-- SubmissionPanel
+  AbstractPanel <|-- AllocationPanel
+  AbstractPanel <|-- StatsPanel
+  AbstractPanel <|-- LogPanel
+  AbstractPanel <|-- MySubmissionPanel
+  AbstractPanel <|-- ReviewTaskPanel
+  ReviewTaskPanel ..> ReviewDialog
+  AbstractPanel ..> Services
+  ReviewDialog ..> AiService
+}
+ReviewDialog ..> AppException
+@enduml

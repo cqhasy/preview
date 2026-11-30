@@ -1,0 +1,9 @@
+target/
+data/
+logs/
+config/app.properties
+*.log
+.DS_Store
+.idea/
+*.iml
+dependency-reduced-pom.xml
